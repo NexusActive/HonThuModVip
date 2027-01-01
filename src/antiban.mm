@@ -239,25 +239,13 @@ void antiban_install_early(void) {
 void antiban_install_unity_hooks(uintptr_t unity_base) {
     if (!unity_base) return;
 
-    // Re-run symbol rebinds now that UnityFramework & LLH* are loaded
+    // Refresh ObjC swizzles now that UnityFramework & CrashSight are loaded
     hook_objc_method("CSDevice", "isJailBreak", true, (IMP)hooked_cs_isJailBreak, &orig_cs_isJailBreak);
     hook_objc_method("CSUtility", "isDebugger", true, (IMP)hooked_cs_isDebugger, &orig_cs_isDebugger);
 
-    // Silence YidunSafe::reportLog & RuntimeGuard::startAsync
-    hook_patch_ret_void(unity_base + RVA_YIDUN_REPORT_LOG);
-    hook_patch_ret_void(unity_base + RVA_RUNTIME_GUARD_START);
-
-    // Optional hard-disable of YidunSafe::isRiskEnabled
+    // Note: __TEXT code-page patching is disabled by default so jailed/TrollStore
+    // devices never hit EXC_BAD_ACCESS (CODESIGNING). Only patch if explicitly toggled.
     if (g_mod_cfg.antiban_yidun_hard_block) {
         hook_patch_ret_u32(unity_base + RVA_YIDUN_IS_RISK_ENABLED, 0);
-    }
-
-    // FileHash / CRC integrity bypass (for Data/Raw modifications)
-    if (g_mod_cfg.antiban_hash_bypass) {
-        hook_patch_ret_u32(unity_base + RVA_COMPARE_FILE_HASH, 1);
-        hook_patch_ret_u32(unity_base + RVA_COMPARE_FILE_HASH2, 1);
-        hook_patch_ret_u32(unity_base + RVA_REUSE_COMPARE_HASH, 1);
-        hook_patch_ret_u32(unity_base + RVA_REUSE_COMPARE_HASH2, 1);
-        hook_patch_ret_u32(unity_base + RVA_AB_VERIFY_CRC, 1);
     }
 }
