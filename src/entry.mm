@@ -37,16 +37,13 @@ static void try_attach_unity(void) {
 
 __attribute__((constructor))
 static void gamerac_mod_entry(void) {
+    antiban_install_early();
+
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
                                                   usingBlock:^(NSNotification *note) {
         (void)note;
-        static bool s_early_done = false;
-        if (!s_early_done) {
-            s_early_done = true;
-            antiban_install_early();
-        }
         try_attach_unity();
         mod_menu_show();
     }];

@@ -31,13 +31,15 @@ static void (*orig_exit)(int) = NULL;
 static void (*orig__exit)(int) = NULL;
 
 static void hooked_exit(int code) {
-    NSLog(@"[GameracMod] intercepted exit(%d) stack=%@", code, [NSThread callStackSymbols]);
-    if (orig_exit) orig_exit(code);
+    NSLog(@"[GameracMod] blocked exit(%d) stack=%@", code, [NSThread callStackSymbols]);
+    g_mod_cfg.blocked_scans_count++;
+    if (code != 0 && orig_exit) orig_exit(code);
 }
 
 static void hooked__exit(int code) {
-    NSLog(@"[GameracMod] intercepted _exit(%d) stack=%@", code, [NSThread callStackSymbols]);
-    if (orig__exit) orig__exit(code);
+    NSLog(@"[GameracMod] blocked _exit(%d) stack=%@", code, [NSThread callStackSymbols]);
+    g_mod_cfg.blocked_scans_count++;
+    if (code != 0 && orig__exit) orig__exit(code);
 }
 
 static bool is_suspicious_image(const char *name) {
