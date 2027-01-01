@@ -144,13 +144,29 @@ void game_mods_try_lua_autobattle(void) {
     void *engine = get_inst();
     if (!engine) return;
 
-    // Safe pcall-wrapped auto-battle trigger; no-op outside battle
+    // Full stage Auto-Play loop: Prepare -> Auto-Deploy -> Start -> Auto-Battle -> Victory -> Next Stage
     static const char *kAutoLua =
         "pcall(function() "
-        "  if ViewController and ViewController.GetStageView then "
-        "    local v = ViewController:GetStageView() "
-        "    if v and v.OnClickAuto and not v._auto then v:OnClickAuto() end "
+        "  if not ViewController then return end "
+        "  local prep = ViewController.GetView and ViewController:GetView('StageBattlePrepareView') "
+        "  if prep and prep.OnStartReq then "
+        "    if BattleAutoLineupHelper and BattleAutoLineupHelper.Deploy then pcall(BattleAutoLineupHelper.Deploy) end "
+        "    prep:OnStartReq() "
+        "    return "
         "  end "
+        "  local bv = ViewController.GetStageView and ViewController:GetStageView() "
+        "  if bv then "
+        "    if bv.OnClickAuto and not bv._auto then bv:OnClickAuto() end "
+        "    if bv.BossSkip then pcall(bv.BossSkip, bv) end "
+        "  end "
+        "  local vic = ViewController.GetView and ViewController:GetView('StageBattleVictoryView') "
+        "  if vic then "
+        "    if vic.Continue then vic:Continue() "
+        "    elseif vic.ContinueStart then vic:ContinueStart() end "
+        "    return "
+        "  end "
+        "  if StageModel and StageModel.EnterNext then pcall(StageModel.EnterNext, StageModel) end "
         "end)";
     exec_str(engine, kAutoLua);
+    g_mod_cfg.autotap_count++;
 }

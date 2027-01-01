@@ -195,57 +195,22 @@
     [self.panelView addSubview:self.autoplayTab];
     CGFloat w = frame.size.width;
 
-    [self addToggleRow:self.autoplayTab y:4  title:@"Auto-Grind Loop (P1-P4)" on:g_mod_cfg.autotap_enabled sel:@selector(onAutoTapToggle:)];
-    [self addToggleRow:self.autoplayTab y:42 title:@"Force Auto-Battle (Stage)" on:g_mod_cfg.lua_autobattle_enabled sel:@selector(onLuaAutoToggle:)];
-    [self addToggleRow:self.autoplayTab y:80 title:@"Show Drag Targets (P1-P4)" on:g_mod_cfg.autotap_show_marker sel:@selector(onMarkerToggle:)];
+    [self addToggleRow:self.autoplayTab y:8 title:@"Auto-Play All Stages" on:g_mod_cfg.lua_autobattle_enabled sel:@selector(onLuaAutoToggle:)];
 
-    self.tapIntervalLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 118, w, 18)];
-    self.tapIntervalLabel.text = [NSString stringWithFormat:@"Step Delay: %.2fs", g_mod_cfg.autotap_interval];
-    self.tapIntervalLabel.textColor = [UIColor colorWithRed:0.22 green:0.74 blue:0.97 alpha:1.0];
-    self.tapIntervalLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
-    [self.autoplayTab addSubview:self.tapIntervalLabel];
+    UILabel *desc = [[UILabel alloc] initWithFrame:CGRectMake(0, 48, w, 96)];
+    desc.text = @"Automatically handles the full stage loop:\n"
+                "• Auto-deploys best lineup & starts battle\n"
+                "• Enables Auto-Battle & skips boss intro\n"
+                "• Claims victory rewards & enters next stage";
+    desc.textColor = [UIColor lightGrayColor];
+    desc.font = [UIFont systemFontOfSize:12];
+    desc.numberOfLines = 5;
+    [self.autoplayTab addSubview:desc];
 
-    UISlider *tapSlider = [[UISlider alloc] initWithFrame:CGRectMake(0, 138, w, 28)];
-    tapSlider.minimumValue = 0.20f;
-    tapSlider.maximumValue = 5.00f;
-    tapSlider.value = g_mod_cfg.autotap_interval;
-    [tapSlider addTarget:self action:@selector(onTapSlider:) forControlEvents:UIControlEventValueChanged];
-    [self.autoplayTab addSubview:tapSlider];
-
-    // P1..P4 enable buttons
-    UILabel *ptsLbl = [[UILabel alloc] initWithFrame:CGRectMake(0, 174, w, 18)];
-    ptsLbl.text = @"Active Grind Points:";
-    ptsLbl.textColor = [UIColor lightGrayColor];
-    ptsLbl.font = [UIFont systemFontOfSize:11.5];
-    [self.autoplayTab addSubview:ptsLbl];
-
-    CGFloat bw = (w - 18) / 4.0;
-    for (int i = 0; i < MAX_GRIND_POINTS; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-        b.frame = CGRectMake(i * (bw + 6), 196, bw, 32);
-        b.tag = i;
-        b.layer.cornerRadius = 6;
-        [b setTitle:[NSString stringWithFormat:@"P%d", i + 1] forState:UIControlStateNormal];
-        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont boldSystemFontOfSize:12];
-        b.backgroundColor = g_mod_cfg.grind_pts[i].enabled
-            ? [UIColor colorWithRed:0.14 green:0.52 blue:0.86 alpha:1.0]
-            : [UIColor colorWithWhite:0.20 alpha:1.0];
-        [b addTarget:self action:@selector(onTogglePoint:) forControlEvents:UIControlEventTouchUpInside];
-        [self.autoplayTab addSubview:b];
-    }
-
-    UILabel *tip = [[UILabel alloc] initWithFrame:CGRectMake(0, 236, w, 36)];
-    tip.text = @"Drag P1..P4 onto Battle / Skill / Claim / Next buttons, then turn on Auto-Grind Loop.";
-    tip.textColor = [UIColor lightGrayColor];
-    tip.font = [UIFont systemFontOfSize:11];
-    tip.numberOfLines = 2;
-    [self.autoplayTab addSubview:tip];
-
-    self.tapCountLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 278, w, 22)];
+    self.tapCountLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 158, w, 24)];
     self.tapCountLabel.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.65 alpha:1.0];
     self.tapCountLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
-    self.tapCountLabel.text = @"Grind Actions: 0";
+    self.tapCountLabel.text = @"Auto-Play Cycles: 0";
     [self.autoplayTab addSubview:self.tapCountLabel];
 }
 
@@ -340,7 +305,7 @@
         }
     }
 
-    self.tapCountLabel.text = [NSString stringWithFormat:@"Grind Actions: %u", g_mod_cfg.autotap_count];
+    self.tapCountLabel.text = [NSString stringWithFormat:@"Auto-Play Cycles: %u", g_mod_cfg.autotap_count];
     self.blockedCountLabel.text = [NSString stringWithFormat:@"Blocked / Spoofed Scans: %u", g_mod_cfg.blocked_scans_count];
 }
 
