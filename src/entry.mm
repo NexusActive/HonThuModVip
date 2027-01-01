@@ -38,17 +38,14 @@ static void try_attach_unity(void) {
 
 __attribute__((constructor))
 static void gamerac_mod_entry(void) {
-    os_log(OS_LOG_DEFAULT, "[GameracMod] constructor start");
-    antiban_install_early();
-    os_log(OS_LOG_DEFAULT, "[GameracMod] antiban_install_early ok");
+    os_log(OS_LOG_DEFAULT, "[GameracMod] constructor start (UI-only isolation)");
 
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
                                                   usingBlock:^(NSNotification *note) {
         (void)note;
-        os_log(OS_LOG_DEFAULT, "[GameracMod] DidBecomeActive");
-        try_attach_unity();
+        os_log(OS_LOG_DEFAULT, "[GameracMod] DidBecomeActive -> mod_menu_show");
         mod_menu_show();
     }];
 }
