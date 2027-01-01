@@ -171,13 +171,27 @@ static BOOL hooked_fileExistsAtPath(id self, SEL _cmd, NSString *path) {
 }
 
 // --- Anti-debug / sysctl masking ---
+#ifndef CTL_KERN
+#define CTL_KERN 1
+#endif
+#ifndef KERN_PROC
+#define KERN_PROC 14
+#endif
+#ifndef KERN_PROC_PID
+#define KERN_PROC_PID 1
+#endif
+#ifndef P_TRACED
+#define P_TRACED 0x00000800
+#endif
+
 static int hooked_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, size_t newlen) {
     int r = orig_sysctl ? orig_sysctl(name, namelen, oldp, oldlenp, newp, newlen) : -1;
+    // On arm64 Darwin, struct kinfo_proc.kp_proc.p_flag (int32_t) is at offset 0x20 (32 bytes)
     if (r == 0 && g_mod_cfg.antiban_debug_spoof && name && namelen >= 4 &&
-        name[0] == CTL_KERN && name[1] == KERN_PROC && name[2] == KERN_PROC_PID && oldp && oldlenp && *oldlenp >= sizeof(struct kinfo_proc)) {
-        struct kinfo_proc *kp = (struct kinfo_proc *)oldp;
-        if (kp->kp_proc.p_flag & P_TRACED) {
-            kp->kp_proc.p_flag &= ~P_TRACED;
+        name[0] == CTL_KERN && name[1] == KERN_PROC && name[2] == KERN_PROC_PID && oldp && oldlenp && *oldlenp >= 0x24) {
+        int32_t *p_flag = (int32_t *)((uint8_t *)oldp + 0x20);
+        if (*p_flag & P_TRACED) {
+            *p_flag &= ~P_TRACED;
             g_mod_cfg.blocked_scans_count++;
         }
     }

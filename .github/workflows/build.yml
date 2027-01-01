@@ -31,7 +31,7 @@ jobs:
         run: |
           make \
             CC=clang \
-            CXX=clang++ \
+            CXX=clang \
             SDK=/tmp/iPhoneOS16.5.sdk \
             ARCH="-target arm64-apple-ios15.0 -D_DARWIN_C_SOURCE" \
             src/hook_engine.o src/antiban.o src/game_mods.o src/mod_menu.o src/entry.o
