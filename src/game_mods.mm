@@ -1,21 +1,22 @@
-// gamerac_mod/src/game_mods.mm — Unity TimeScale, FPS Unlocker, and ToLua Executor
+// gamerac_mod/src/game_mods.mm — Unity TimeScale, FPS, Camera FOV, Keep-Awake, and Auto-Tapper
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 #include "game_mods.h"
 #include "offsets.h"
 #include <dlfcn.h>
-#include <stdio.h>
-#include <string.h>
+#include <objc/message.h>
 
 typedef void *(*il2cpp_resolve_icall_t)(const char *name);
 typedef void (*set_time_scale_t)(float scale);
 typedef void (*set_target_fps_t)(int fps);
-
-typedef void *(*luaengine_get_instance_t)(void);
-typedef int (*luaengine_exec_string_t)(void *engine, const char *codes);
+typedef void *(*camera_get_main_t)(void);
+typedef void (*camera_set_fov_t)(void *cam, float fov);
 
 static uintptr_t g_unity_base = 0;
 static set_time_scale_t g_set_time_scale = NULL;
 static set_target_fps_t g_set_target_fps = NULL;
+static camera_get_main_t g_camera_get_main = NULL;
+static camera_set_fov_t g_camera_set_fov = NULL;
 static bool g_icalls_resolved = false;
 
 static void resolve_icalls_if_needed(void) {
@@ -25,7 +26,10 @@ static void resolve_icalls_if_needed(void) {
 
     g_set_time_scale = (set_time_scale_t)resolver("UnityEngine.Time::set_timeScale");
     g_set_target_fps = (set_target_fps_t)resolver("UnityEngine.Application::set_targetFrameRate");
-    if (g_set_time_scale || g_set_target_fps) {
+    g_camera_get_main = (camera_get_main_t)resolver("UnityEngine.Camera::get_main");
+    g_camera_set_fov = (camera_set_fov_t)resolver("UnityEngine.Camera::set_fieldOfView");
+
+    if (g_set_time_scale || g_set_target_fps || g_camera_set_fov) {
         g_icalls_resolved = true;
     }
 }
@@ -38,36 +42,83 @@ void game_mods_init(uintptr_t unity_base) {
 void game_mods_tick(void) {
     resolve_icalls_if_needed();
 
-    if (g_set_time_scale) {
-        if (g_mod_cfg.speed_enabled) {
-            g_set_time_scale(g_mod_cfg.speed_multiplier);
-        } else {
-            // Only reset once when disabled? Keep gentle or let game manage when off.
-        }
+    if (g_set_time_scale && g_mod_cfg.speed_enabled) {
+        g_set_time_scale(g_mod_cfg.speed_multiplier);
     }
 
     if (g_set_target_fps && g_mod_cfg.fps_unlock_enabled) {
         g_set_target_fps(g_mod_cfg.target_fps);
     }
+
+    if (g_camera_get_main && g_camera_set_fov && g_mod_cfg.fov_enabled) {
+        void *cam = g_camera_get_main();
+        if (cam) {
+            g_camera_set_fov(cam, g_mod_cfg.fov_value);
+        }
+    }
+
+    UIApplication.sharedApplication.idleTimerDisabled = g_mod_cfg.keep_awake_enabled ? YES : NO;
 }
 
-bool game_mods_exec_lua(const char *lua_code, char *err_buf, int err_buf_len) {
-    if (!g_unity_base || !lua_code || !lua_code[0]) {
-        if (err_buf && err_buf_len > 0) snprintf(err_buf, err_buf_len, "UnityFramework not ready or empty script");
-        return false;
+static UIWindow *find_game_window(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *ws = (UIWindowScene *)scene;
+        for (UIWindow *win in ws.windows) {
+            if (!win.hidden && win.windowLevel < UIWindowLevelAlert) {
+                return win;
+            }
+        }
     }
-    luaengine_get_instance_t get_inst = (luaengine_get_instance_t)(g_unity_base + RVA_LUAENGINE_INSTANCE);
-    luaengine_exec_string_t exec_str = (luaengine_exec_string_t)(g_unity_base + RVA_LUAENGINE_EXECSTRING);
+    return nil;
+}
 
-    void *engine = get_inst();
-    if (!engine) {
-        if (err_buf && err_buf_len > 0) snprintf(err_buf, err_buf_len, "LuaEngine instance is null (wait for login/lobby)");
-        return false;
+void game_mods_send_tap(float x, float y) {
+    UIWindow *gameWin = find_game_window();
+    if (!gameWin) return;
+
+    CGPoint pt = CGPointMake(x, y);
+    UIView *targetView = [gameWin hitTest:pt withEvent:nil];
+    if (!targetView) targetView = gameWin;
+
+    // 1. If target is a UIControl (e.g. UIButton), trigger action directly
+    if ([targetView isKindOfClass:[UIControl class]]) {
+        [(UIControl *)targetView sendActionsForControlEvents:UIControlEventTouchUpInside];
+        g_mod_cfg.autotap_count++;
+        return;
     }
 
-    int ret = exec_str(engine, lua_code);
-    if (err_buf && err_buf_len > 0) {
-        snprintf(err_buf, err_buf_len, ret == 0 ? "OK (ret=0)" : "Lua returned %d", ret);
+    // 2. Otherwise synthesize a safe UITouch for UnityView / Metal view
+    @try {
+        UITouch *touch = [[UITouch alloc] init];
+        if (!touch) return;
+
+        SEL selSetWin = NSSelectorFromString(@"setWindow:");
+        SEL selSetView = NSSelectorFromString(@"setView:");
+        SEL selSetPhase = NSSelectorFromString(@"setPhase:");
+        SEL selSetTap = NSSelectorFromString(@"setTapCount:");
+        SEL selSetTime = NSSelectorFromString(@"setTimestamp:");
+        SEL selSetLoc = NSSelectorFromString(@"_setLocationInWindow:resetPrevious:");
+
+        if ([touch respondsToSelector:selSetWin])   ((void (*)(id, SEL, id))objc_msgSend)(touch, selSetWin, gameWin);
+        if ([touch respondsToSelector:selSetView])  ((void (*)(id, SEL, id))objc_msgSend)(touch, selSetView, targetView);
+        if ([touch respondsToSelector:selSetTap])   ((void (*)(id, SEL, NSUInteger))objc_msgSend)(touch, selSetTap, 1);
+        if ([touch respondsToSelector:selSetTime])  ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, selSetTime, NSProcessInfo.processInfo.systemUptime);
+        if ([touch respondsToSelector:selSetLoc])   ((void (*)(id, SEL, CGPoint, BOOL))objc_msgSend)(touch, selSetLoc, pt, YES);
+
+        NSSet *touches = [NSSet setWithObject:touch];
+        if ([touch respondsToSelector:selSetPhase]) ((void (*)(id, SEL, UITouchPhase))objc_msgSend)(touch, selSetPhase, UITouchPhaseBegan);
+        [targetView touchesBegan:touches withEvent:nil];
+
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.04 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            @try {
+                if ([touch respondsToSelector:selSetTime])  ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, selSetTime, NSProcessInfo.processInfo.systemUptime);
+                if ([touch respondsToSelector:selSetPhase]) ((void (*)(id, SEL, UITouchPhase))objc_msgSend)(touch, selSetPhase, UITouchPhaseEnded);
+                [targetView touchesEnded:touches withEvent:nil];
+                g_mod_cfg.autotap_count++;
+            } @catch (NSException *e) { (void)e; }
+        });
+    } @catch (NSException *e) {
+        (void)e;
     }
-    return ret == 0;
 }

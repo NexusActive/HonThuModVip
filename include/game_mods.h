@@ -7,14 +7,14 @@
 extern "C" {
 #endif
 
-// Initialize Unity IL2CPP & ToLua hooks once UnityFramework is loaded.
+// Initialize Unity IL2CPP icalls once UnityFramework is loaded.
 void game_mods_init(uintptr_t unity_base);
 
-// Apply current TimeScale and FPS settings (called periodically on main thread).
+// Apply current TimeScale, FPS, FOV, Keep-Awake settings.
 void game_mods_tick(void);
 
-// Execute an arbitrary Lua string in the game's active LuaEngine/lua_State.
-bool game_mods_exec_lua(const char *lua_code, char *err_buf, int err_buf_len);
+// Dispatch a synthetic tap at screen point (x, y) in the game window.
+void game_mods_send_tap(float x, float y);
 
 #ifdef __cplusplus
 }

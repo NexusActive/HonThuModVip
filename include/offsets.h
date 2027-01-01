@@ -42,9 +42,17 @@ typedef struct {
     float speed_multiplier;
     bool  fps_unlock_enabled;
     int   target_fps;
+    bool  fov_enabled;
+    float fov_value;
+    bool  keep_awake_enabled;
 
-    // Lua / Dump
-    bool  lua_dump_enabled;
+    // Auto-Play
+    bool  autotap_enabled;
+    bool  autotap_show_marker;
+    float autotap_interval;
+    float autotap_x;
+    float autotap_y;
+    uint32_t autotap_count;
 
     // Anti-Ban
     bool  antiban_dyld_cloak;
@@ -53,7 +61,6 @@ typedef struct {
     bool  antiban_yidun_hard_block;
     bool  antiban_hash_bypass;
     uint32_t blocked_scans_count;
-    uint32_t dumped_lua_count;
 } ModConfig;
 
 #ifdef __cplusplus

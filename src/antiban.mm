@@ -230,41 +230,7 @@ static BOOL hooked_cs_isDebugger(id self, SEL _cmd) {
 }
 
 void antiban_install_early(void) {
-    // Resolve true function pointers via dlsym (never use unresolved lazy stub pointers from __la_symbol_ptr)
-    orig_dyld_image_count = (uint32_t (*)(void))dlsym(RTLD_DEFAULT, "_dyld_image_count");
-    orig_dyld_get_image_name = (const char *(*)(uint32_t))dlsym(RTLD_DEFAULT, "_dyld_get_image_name");
-    orig_dyld_get_image_header = (const struct mach_header *(*)(uint32_t))dlsym(RTLD_DEFAULT, "_dyld_get_image_header");
-    orig_dyld_get_image_vmaddr_slide = (intptr_t (*)(uint32_t))dlsym(RTLD_DEFAULT, "_dyld_get_image_vmaddr_slide");
-    orig_dladdr = (int (*)(const void *, Dl_info *))dlsym(RTLD_DEFAULT, "dladdr");
-
-    orig_stat = (int (*)(const char *, struct stat *))dlsym(RTLD_DEFAULT, "stat");
-    orig_lstat = (int (*)(const char *, struct stat *))dlsym(RTLD_DEFAULT, "lstat");
-    orig_access = (int (*)(const char *, int))dlsym(RTLD_DEFAULT, "access");
-    orig_fopen = (FILE *(*)(const char *, const char *))dlsym(RTLD_DEFAULT, "fopen");
-    orig_getenv = (char *(*)(const char *))dlsym(RTLD_DEFAULT, "getenv");
-
-    orig_sysctl = (int (*)(int *, u_int, void *, size_t *, void *, size_t))dlsym(RTLD_DEFAULT, "sysctl");
-    orig_sysctlbyname = (int (*)(const char *, void *, size_t *, void *, size_t))dlsym(RTLD_DEFAULT, "sysctlbyname");
-    orig_exit = (void (*)(int))dlsym(RTLD_DEFAULT, "exit");
-    orig__exit = (void (*)(int))dlsym(RTLD_DEFAULT, "_exit");
-
-    hook_rebind_symbol("_dyld_image_count", (void *)hooked_dyld_image_count, NULL);
-    hook_rebind_symbol("_dyld_get_image_name", (void *)hooked_dyld_get_image_name, NULL);
-    hook_rebind_symbol("_dyld_get_image_header", (void *)hooked_dyld_get_image_header, NULL);
-    hook_rebind_symbol("_dyld_get_image_vmaddr_slide", (void *)hooked_dyld_get_image_vmaddr_slide, NULL);
-    hook_rebind_symbol("dladdr", (void *)hooked_dladdr, NULL);
-
-    hook_rebind_symbol("stat", (void *)hooked_stat, NULL);
-    hook_rebind_symbol("lstat", (void *)hooked_lstat, NULL);
-    hook_rebind_symbol("access", (void *)hooked_access, NULL);
-    hook_rebind_symbol("fopen", (void *)hooked_fopen, NULL);
-    hook_rebind_symbol("getenv", (void *)hooked_getenv, NULL);
-
-    hook_rebind_symbol("sysctl", (void *)hooked_sysctl, NULL);
-    hook_rebind_symbol("sysctlbyname", (void *)hooked_sysctlbyname, NULL);
-    hook_rebind_symbol("exit", (void *)hooked_exit, NULL);
-    hook_rebind_symbol("_exit", (void *)hooked__exit, NULL);
-
+    // Safe Objective-C swizzles for App Store + TrollFools stability
     hook_objc_method("NSFileManager", "fileExistsAtPath:", false, (IMP)hooked_fileExistsAtPath, &orig_fileExistsAtPath);
     hook_objc_method("CSDevice", "isJailBreak", true, (IMP)hooked_cs_isJailBreak, &orig_cs_isJailBreak);
     hook_objc_method("CSUtility", "isDebugger", true, (IMP)hooked_cs_isDebugger, &orig_cs_isDebugger);
