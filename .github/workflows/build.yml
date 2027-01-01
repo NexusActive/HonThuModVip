@@ -27,7 +27,7 @@ jobs:
             https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_x86_64
           chmod +x /tmp/ldid
 
-      - name: Build GameracMod.dylib
+      - name: Compile object files
         run: |
           make \
             CC=clang \
@@ -35,15 +35,20 @@ jobs:
             SDK=/tmp/iPhoneOS16.5.sdk \
             ARCH="-target arm64-apple-ios15.0 -D_DARWIN_C_SOURCE" \
             src/hook_engine.o src/antiban.o src/game_mods.o src/mod_menu.o src/entry.o
+
+      - name: Link GameracMod.dylib
+        run: |
           mkdir -p build
           ld64.lld -dylib -arch arm64 -platform_version ios 15.0 16.5 \
             -syslibroot /tmp/iPhoneOS16.5.sdk \
             -install_name @rpath/GameracMod.dylib \
             src/hook_engine.o src/antiban.o src/game_mods.o src/mod_menu.o src/entry.o \
             -lSystem -lobjc -lc++ \
-            -framework Foundation -framework UIKit -framework QuartzCore \
+            -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics \
             -o build/GameracMod.dylib
-          /tmp/ldid -S build/GameracMod.dylib
+
+      - name: Sign GameracMod.dylib
+        run: /tmp/ldid -S build/GameracMod.dylib
 
       - name: Upload GameracMod.dylib
         uses: actions/upload-artifact@v4

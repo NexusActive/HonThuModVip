@@ -5,9 +5,10 @@ CXX     := clang++
 
 ARCH    := -arch arm64 -miphoneos-version-min=15.0
 SYSROOT := $(if $(SDK),-isysroot $(SDK),)
-CFLAGS  := $(ARCH) $(SYSROOT) -O2 -Wall -Wextra -Iinclude -fobjc-arc
-LDFLAGS := $(ARCH) $(SYSROOT) -dynamiclib -install_name @rpath/GameracMod.dylib \
-           -framework Foundation -framework UIKit -framework QuartzCore
+CFLAGS_C := $(ARCH) $(SYSROOT) -O2 -Wall -Wextra -Iinclude
+CFLAGS   := $(CFLAGS_C) -fobjc-arc
+LDFLAGS  := $(ARCH) $(SYSROOT) -dynamiclib -install_name @rpath/GameracMod.dylib \
+           -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics
 
 SRCS_C  := src/hook_engine.c
 SRCS_MM := src/antiban.mm src/game_mods.mm src/mod_menu.mm src/entry.mm
@@ -24,7 +25,7 @@ $(TARGET): build $(OBJS)
 	$(CXX) $(OBJS) $(LDFLAGS) -o $@
 
 %.o: %.c
-	$(CC) $(CFLAGS) -std=c11 -c $< -o $@
+	$(CC) $(CFLAGS_C) -std=c11 -c $< -o $@
 
 %.o: %.mm
 	$(CXX) $(CFLAGS) -std=c++17 -c $< -o $@
