@@ -41,7 +41,7 @@ jobs:
           mkdir -p build
           ld64.lld -dylib -arch arm64 -platform_version ios 15.0 16.5 \
             -syslibroot /tmp/iPhoneOS16.5.sdk \
-            -install_name @rpath/GameracMod.dylib \
+            -install_name @executable_path/Frameworks/GameracMod.dylib \
             src/hook_engine.o src/antiban.o src/game_mods.o src/mod_menu.o src/entry.o \
             -lSystem -lobjc -lc++ \
             -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics \

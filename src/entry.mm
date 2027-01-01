@@ -37,23 +37,19 @@ static void try_attach_unity(void) {
 
 __attribute__((constructor))
 static void gamerac_mod_entry(void) {
-    NSLog(@"[GameracMod] constructor loaded");
-    // 1. Install dyld/fs/sysctl/CrashSight anti-ban hooks immediately at dylib load
-    antiban_install_early();
-    NSLog(@"[GameracMod] antiban_install_early done");
-
-    // 2. Attach UnityFramework hooks & UI once app becomes active
+    // Defer all hooks until UIApplicationDidBecomeActiveNotification to isolate
+    // launch-time dyld / App Store FairPlay initialization.
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
                                                   usingBlock:^(NSNotification *note) {
         (void)note;
+        static bool s_early_done = false;
+        if (!s_early_done) {
+            s_early_done = true;
+            antiban_install_early();
+        }
         try_attach_unity();
         mod_menu_show();
     }];
-
-    // Fallback delayed check in case UnityFramework loads before DidBecomeActive
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        try_attach_unity();
-    });
 }

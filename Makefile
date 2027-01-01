@@ -7,7 +7,7 @@ ARCH    := -arch arm64 -miphoneos-version-min=15.0
 SYSROOT := $(if $(SDK),-isysroot $(SDK),)
 CFLAGS_C := $(ARCH) $(SYSROOT) -O2 -Wall -Wextra -Iinclude
 CFLAGS   := $(CFLAGS_C) -fobjc-arc
-LDFLAGS  := $(ARCH) $(SYSROOT) -dynamiclib -install_name @rpath/GameracMod.dylib \
+LDFLAGS  := $(ARCH) $(SYSROOT) -dynamiclib -install_name @executable_path/Frameworks/GameracMod.dylib \
            -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics
 
 SRCS_C  := src/hook_engine.c
