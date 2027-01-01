@@ -6,6 +6,7 @@
 #include <dlfcn.h>
 #include <objc/message.h>
 
+typedef void *(*il2cpp_domain_get_t)(void);
 typedef void *(*il2cpp_resolve_icall_t)(const char *name);
 typedef void (*set_time_scale_t)(float scale);
 typedef void (*set_target_fps_t)(int fps);
@@ -18,9 +19,14 @@ static set_target_fps_t g_set_target_fps = NULL;
 static camera_get_main_t g_camera_get_main = NULL;
 static camera_set_fov_t g_camera_set_fov = NULL;
 static bool g_icalls_resolved = false;
+static bool g_last_keep_awake = false;
 
 static void resolve_icalls_if_needed(void) {
     if (g_icalls_resolved) return;
+    // Wait until il2cpp_init() has completed (il2cpp_domain_get() != NULL)
+    il2cpp_domain_get_t domain_get = (il2cpp_domain_get_t)dlsym(RTLD_DEFAULT, "il2cpp_domain_get");
+    if (!domain_get || !domain_get()) return;
+
     il2cpp_resolve_icall_t resolver = (il2cpp_resolve_icall_t)dlsym(RTLD_DEFAULT, "il2cpp_resolve_icall");
     if (!resolver) return;
 
@@ -36,11 +42,13 @@ static void resolve_icalls_if_needed(void) {
 
 void game_mods_init(uintptr_t unity_base) {
     g_unity_base = unity_base;
-    resolve_icalls_if_needed();
 }
 
 void game_mods_tick(void) {
-    resolve_icalls_if_needed();
+    // Only resolve icalls once the user actually turns on a Unity feature (or IL2CPP is ready)
+    if (g_mod_cfg.speed_enabled || g_mod_cfg.fps_unlock_enabled || g_mod_cfg.fov_enabled) {
+        resolve_icalls_if_needed();
+    }
 
     if (g_set_time_scale && g_mod_cfg.speed_enabled) {
         g_set_time_scale(g_mod_cfg.speed_multiplier);
@@ -57,7 +65,10 @@ void game_mods_tick(void) {
         }
     }
 
-    UIApplication.sharedApplication.idleTimerDisabled = g_mod_cfg.keep_awake_enabled ? YES : NO;
+    if (g_mod_cfg.keep_awake_enabled != g_last_keep_awake) {
+        g_last_keep_awake = g_mod_cfg.keep_awake_enabled;
+        UIApplication.sharedApplication.idleTimerDisabled = g_last_keep_awake ? YES : NO;
+    }
 }
 
 static UIWindow *find_game_window(void) {

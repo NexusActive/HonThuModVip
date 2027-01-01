@@ -230,8 +230,7 @@ static BOOL hooked_cs_isDebugger(id self, SEL _cmd) {
 }
 
 void antiban_install_early(void) {
-    // Safe Objective-C swizzles for App Store + TrollFools stability
-    hook_objc_method("NSFileManager", "fileExistsAtPath:", false, (IMP)hooked_fileExistsAtPath, &orig_fileExistsAtPath);
+    // Only swizzle CrashSight JB/Debugger checks (avoid NSFileManager global hook at startup)
     hook_objc_method("CSDevice", "isJailBreak", true, (IMP)hooked_cs_isJailBreak, &orig_cs_isJailBreak);
     hook_objc_method("CSUtility", "isDebugger", true, (IMP)hooked_cs_isDebugger, &orig_cs_isDebugger);
 }
