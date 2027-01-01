@@ -105,6 +105,15 @@ static void rebind_symbols_for_image(const struct mach_header *header, intptr_t 
     }
 }
 
+static bool is_target_rebind_image(const char *img_name) {
+    if (!img_name || strstr(img_name, ".app/") == NULL) return false;
+    if (strstr(img_name, "GameracMod") != NULL) return false;
+    return strstr(img_name, "UnityFramework") != NULL ||
+           strstr(img_name, "CrashSight") != NULL ||
+           strstr(img_name, "LLHSDKCoreKit") != NULL ||
+           strstr(img_name, "/IGame-Vietnam") != NULL;
+}
+
 bool hook_rebind_symbol(const char *symbol_name, void *replacement, void **out_original) {
     if (!symbol_name || !replacement || g_rebind_count >= MAX_REBINDS) return false;
     if (out_original) *out_original = NULL;
@@ -116,8 +125,7 @@ bool hook_rebind_symbol(const char *symbol_name, void *replacement, void **out_o
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
         const char *img_name = _dyld_get_image_name(i);
-        if (!img_name || strstr(img_name, ".app/") == NULL) continue;
-        if (strstr(img_name, "GameracMod") != NULL) continue;
+        if (!is_target_rebind_image(img_name)) continue;
         rebind_symbols_for_image(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i));
     }
     return true;

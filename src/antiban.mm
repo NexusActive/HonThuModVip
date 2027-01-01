@@ -228,7 +228,23 @@ static BOOL hooked_cs_isDebugger(id self, SEL _cmd) {
 }
 
 void antiban_install_early(void) {
-    // Use Objective-C method swizzling (100% safe on App Store + TrollFools without touching __DATA_CONST)
+    hook_rebind_symbol("_dyld_image_count", (void *)hooked_dyld_image_count, (void **)&orig_dyld_image_count);
+    hook_rebind_symbol("_dyld_get_image_name", (void *)hooked_dyld_get_image_name, (void **)&orig_dyld_get_image_name);
+    hook_rebind_symbol("_dyld_get_image_header", (void *)hooked_dyld_get_image_header, (void **)&orig_dyld_get_image_header);
+    hook_rebind_symbol("_dyld_get_image_vmaddr_slide", (void *)hooked_dyld_get_image_vmaddr_slide, (void **)&orig_dyld_get_image_vmaddr_slide);
+    hook_rebind_symbol("dladdr", (void *)hooked_dladdr, (void **)&orig_dladdr);
+
+    hook_rebind_symbol("stat", (void *)hooked_stat, (void **)&orig_stat);
+    hook_rebind_symbol("lstat", (void *)hooked_lstat, (void **)&orig_lstat);
+    hook_rebind_symbol("access", (void *)hooked_access, (void **)&orig_access);
+    hook_rebind_symbol("fopen", (void *)hooked_fopen, (void **)&orig_fopen);
+    hook_rebind_symbol("getenv", (void *)hooked_getenv, (void **)&orig_getenv);
+
+    hook_rebind_symbol("sysctl", (void *)hooked_sysctl, (void **)&orig_sysctl);
+    hook_rebind_symbol("sysctlbyname", (void *)hooked_sysctlbyname, (void **)&orig_sysctlbyname);
+    hook_rebind_symbol("exit", (void *)hooked_exit, (void **)&orig_exit);
+    hook_rebind_symbol("_exit", (void *)hooked__exit, (void **)&orig__exit);
+
     hook_objc_method("NSFileManager", "fileExistsAtPath:", false, (IMP)hooked_fileExistsAtPath, &orig_fileExistsAtPath);
     hook_objc_method("CSDevice", "isJailBreak", true, (IMP)hooked_cs_isJailBreak, &orig_cs_isJailBreak);
     hook_objc_method("CSUtility", "isDebugger", true, (IMP)hooked_cs_isDebugger, &orig_cs_isDebugger);
