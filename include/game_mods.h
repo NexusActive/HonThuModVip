@@ -17,7 +17,7 @@ void game_mods_tick(void);
 void game_mods_send_tap(float x, float y);
 
 // Safely trigger in-game Lua Auto-Battle (pcall-wrapped, no-op outside battle).
-void game_mods_try_lua_autobattle(void);
+void game_mods_try_lua_autobattle(char *status_buf, int status_len);
 
 #ifdef __cplusplus
 }

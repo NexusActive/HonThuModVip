@@ -135,32 +135,22 @@ void game_mods_send_tap(float x, float y) {
     }
 }
 
-void game_mods_try_lua_autobattle(void) {
-    if (!g_unity_base) return;
+void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
+    if (!g_unity_base) {
+        if (status_buf && status_len > 0) snprintf(status_buf, status_len, "Unity=0");
+        return;
+    }
     typedef void *(*luaengine_get_instance_t)(void);
     typedef int (*luaengine_exec_string_t)(void *engine, const char *codes);
 
     luaengine_get_instance_t get_inst = (luaengine_get_instance_t)(g_unity_base + RVA_LUAENGINE_INSTANCE);
     luaengine_exec_string_t exec_str = (luaengine_exec_string_t)(g_unity_base + RVA_LUAENGINE_EXECSTRING);
     void *engine = get_inst();
-    if (!engine) return;
+    if (!engine) {
+        if (status_buf && status_len > 0) snprintf(status_buf, status_len, "LuaEng=NULL");
+        return;
+    }
 
-    static bool s_logged = false;
-    static const char *kDiagLua =
-        "pcall(function() "
-        "  if not __gm_diag then __gm_diag = true "
-        "    local hits = {} "
-        "    for k, v in pairs(package.loaded) do "
-        "      if type(k) == 'string' and (string.find(k, 'Stage') or string.find(k, 'ViewController') or string.find(k, 'Mvc') or string.find(k, 'Battle')) then "
-        "        hits[#hits+1] = k "
-        "        if #hits >= 25 then break end "
-        "      end "
-        "    end "
-        "    print('[GameracModLua] loaded=' .. table.concat(hits, ',')) "
-        "  end "
-        "end)";
-
-    // Full stage Auto-Play loop via _G + package.loaded lookup
     static const char *kAutoLua =
         "pcall(function() "
         "  local function findMod(pat) "
@@ -193,12 +183,9 @@ void game_mods_try_lua_autobattle(void) {
         "  end "
         "  if sm and sm.EnterNext then pcall(sm.EnterNext, sm) end "
         "end)";
-    if (!s_logged) {
-        s_logged = true;
-        int dret = exec_str(engine, kDiagLua);
-        os_log(OS_LOG_DEFAULT, "[GameracMod] LuaEngine=%p diag_ret=%d", engine, dret);
-    }
     int ret = exec_str(engine, kAutoLua);
-    (void)ret;
     g_mod_cfg.autotap_count++;
+    if (status_buf && status_len > 0) {
+        snprintf(status_buf, status_len, "Eng=%p ret=%d", engine, ret);
+    }
 }

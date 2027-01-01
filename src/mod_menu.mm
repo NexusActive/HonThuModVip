@@ -31,6 +31,7 @@
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, assign) NSTimeInterval lastTapTime;
 @property (nonatomic, assign) NSTimeInterval lastLuaAutoTime;
+@property (nonatomic, copy) NSString *lastLuaStatus;
 @end
 
 @implementation GMMenuController
@@ -290,7 +291,9 @@
 
     if (g_mod_cfg.lua_autobattle_enabled && (now - self.lastLuaAutoTime >= 1.50)) {
         self.lastLuaAutoTime = now;
-        game_mods_try_lua_autobattle();
+        char sbuf[96] = {0};
+        game_mods_try_lua_autobattle(sbuf, sizeof(sbuf));
+        self.lastLuaStatus = [NSString stringWithUTF8String:sbuf];
     }
 
     if (g_mod_cfg.autotap_enabled && (now - self.lastTapTime >= g_mod_cfg.autotap_interval)) {
@@ -305,7 +308,8 @@
         }
     }
 
-    self.tapCountLabel.text = [NSString stringWithFormat:@"Auto-Play Cycles: %u", g_mod_cfg.autotap_count];
+    self.tapCountLabel.text = [NSString stringWithFormat:@"Cycles: %u | %@",
+        g_mod_cfg.autotap_count, self.lastLuaStatus ?: @"Idle"];
     self.blockedCountLabel.text = [NSString stringWithFormat:@"Blocked / Spoofed Scans: %u", g_mod_cfg.blocked_scans_count];
 }
 
