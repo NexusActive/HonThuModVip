@@ -163,6 +163,10 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
         "  local vc = findMod('ViewController') "
         "  local mvc = findMod('Mvc') "
         "  local sm = findMod('StageModel') or (mvc and mvc.GetProxy and mvc:GetProxy('StageModel')) "
+        "  local top = (vc and vc.GetTopView and vc:GetTopView()) or nil "
+        "  local topName = (top and (top.__cname or top.name or 'view')) or 'nil' "
+        "  local f = io.open((os.getenv('TMPDIR') or '/tmp/') .. 'gm_stat.txt', 'w') "
+        "  if f then f:write(string.format('vc=%s mvc=%s sm=%s top=%s', vc and '1' or '0', mvc and '1' or '0', sm and '1' or '0', tostring(topName))) f:close() end "
         "  local prep = (vc and vc.GetView and vc:GetView('StageBattlePrepareView')) or findMod('StageBattlePrepareView') "
         "  if prep and prep.OnStartReq then "
         "    local helper = findMod('BattleAutoLineupHelper') "
@@ -174,6 +178,7 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
         "  if bv then "
         "    if bv.OnClickAuto and not bv._auto then pcall(bv.OnClickAuto, bv) end "
         "    if bv.BossSkip then pcall(bv.BossSkip, bv) end "
+        "    return "
         "  end "
         "  local vic = (vc and vc.GetView and vc:GetView('StageBattleVictoryView')) or findMod('StageBattleVictoryView') "
         "  if vic then "
@@ -186,6 +191,12 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
     int ret = exec_str(engine, kAutoLua);
     g_mod_cfg.autotap_count++;
     if (status_buf && status_len > 0) {
-        snprintf(status_buf, status_len, "Eng=%p ret=%d", engine, ret);
+        NSString *p = [NSTemporaryDirectory() stringByAppendingPathComponent:@"gm_stat.txt"];
+        NSString *txt = [NSString stringWithContentsOfFile:p encoding:NSUTF8StringEncoding error:nil];
+        if (txt.length > 0) {
+            snprintf(status_buf, status_len, "%s", txt.UTF8String);
+        } else {
+            snprintf(status_buf, status_len, "Eng=%p ret=%d", engine, ret);
+        }
     }
 }
