@@ -133,3 +133,24 @@ void game_mods_send_tap(float x, float y) {
         (void)e;
     }
 }
+
+void game_mods_try_lua_autobattle(void) {
+    if (!g_unity_base) return;
+    typedef void *(*luaengine_get_instance_t)(void);
+    typedef int (*luaengine_exec_string_t)(void *engine, const char *codes);
+
+    luaengine_get_instance_t get_inst = (luaengine_get_instance_t)(g_unity_base + RVA_LUAENGINE_INSTANCE);
+    luaengine_exec_string_t exec_str = (luaengine_exec_string_t)(g_unity_base + RVA_LUAENGINE_EXECSTRING);
+    void *engine = get_inst();
+    if (!engine) return;
+
+    // Safe pcall-wrapped auto-battle trigger; no-op outside battle
+    static const char *kAutoLua =
+        "pcall(function() "
+        "  if ViewController and ViewController.GetStageView then "
+        "    local v = ViewController:GetStageView() "
+        "    if v and v.OnClickAuto and not v._auto then v:OnClickAuto() end "
+        "  end "
+        "end)";
+    exec_str(engine, kAutoLua);
+}

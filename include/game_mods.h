@@ -16,6 +16,9 @@ void game_mods_tick(void);
 // Dispatch a synthetic tap at screen point (x, y) in the game window.
 void game_mods_send_tap(float x, float y);
 
+// Safely trigger in-game Lua Auto-Battle (pcall-wrapped, no-op outside battle).
+void game_mods_try_lua_autobattle(void);
+
 #ifdef __cplusplus
 }
 #endif

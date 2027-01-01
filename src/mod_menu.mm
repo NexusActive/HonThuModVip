@@ -1,4 +1,4 @@
-// gamerac_mod/src/mod_menu.mm — Floating UIKit Mod Menu (Gameplay, Auto-Play, Anti-Ban)
+// gamerac_mod/src/mod_menu.mm — Floating UIKit Mod Menu (Gameplay, 4-Point Auto-Grind, Anti-Ban)
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #include "mod_menu.h"
@@ -17,7 +17,7 @@
 
 @interface GMMenuController : UIViewController
 @property (nonatomic, strong) UIButton *fabButton;
-@property (nonatomic, strong) UIView *targetMarker;
+@property (nonatomic, strong) NSMutableArray<UIView *> *targetMarkers;
 @property (nonatomic, strong) UIView *panelView;
 @property (nonatomic, strong) UISegmentedControl *tabControl;
 @property (nonatomic, strong) UIView *gameplayTab;
@@ -30,6 +30,7 @@
 @property (nonatomic, strong) UILabel *blockedCountLabel;
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, assign) NSTimeInterval lastTapTime;
+@property (nonatomic, assign) NSTimeInterval lastLuaAutoTime;
 @end
 
 @implementation GMMenuController
@@ -39,9 +40,12 @@
     self.view.backgroundColor = [UIColor clearColor];
 
     CGSize scr = UIScreen.mainScreen.bounds.size;
-    if (g_mod_cfg.autotap_x <= 0.0f) {
-        g_mod_cfg.autotap_x = (float)(scr.width * 0.5);
-        g_mod_cfg.autotap_y = (float)(scr.height * 0.78);
+    // Initialize default 4 grind points if unset
+    for (int i = 0; i < MAX_GRIND_POINTS; i++) {
+        if (g_mod_cfg.grind_pts[i].x <= 0.0f) {
+            g_mod_cfg.grind_pts[i].x = (float)(scr.width * (0.25 + 0.16 * i));
+            g_mod_cfg.grind_pts[i].y = (float)(scr.height * 0.78);
+        }
     }
 
     // Floating toggle button ("GM")
@@ -60,21 +64,33 @@
     [self.fabButton addGestureRecognizer:pan];
     [self.view addSubview:self.fabButton];
 
-    // Draggable Auto-Tap target crosshair
-    self.targetMarker = [[UIView alloc] initWithFrame:CGRectMake(g_mod_cfg.autotap_x - 20, g_mod_cfg.autotap_y - 20, 40, 40)];
-    self.targetMarker.backgroundColor = [UIColor colorWithRed:0.96 green:0.25 blue:0.37 alpha:0.28];
-    self.targetMarker.layer.cornerRadius = 20;
-    self.targetMarker.layer.borderWidth = 2.0;
-    self.targetMarker.layer.borderColor = [UIColor colorWithRed:0.96 green:0.25 blue:0.37 alpha:0.95].CGColor;
-    UILabel *cross = [[UILabel alloc] initWithFrame:self.targetMarker.bounds];
-    cross.text = @"🎯";
-    cross.textAlignment = NSTextAlignmentCenter;
-    cross.font = [UIFont systemFontOfSize:18];
-    [self.targetMarker addSubview:cross];
-    UIPanGestureRecognizer *markerPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleMarkerPan:)];
-    [self.targetMarker addGestureRecognizer:markerPan];
-    self.targetMarker.hidden = !g_mod_cfg.autotap_show_marker;
-    [self.view addSubview:self.targetMarker];
+    // 4 Draggable Auto-Grind target markers
+    self.targetMarkers = [NSMutableArray arrayWithCapacity:MAX_GRIND_POINTS];
+    NSArray<UIColor *> *colors = @[
+        [UIColor colorWithRed:0.96 green:0.25 blue:0.37 alpha:0.95],
+        [UIColor colorWithRed:0.22 green:0.74 blue:0.97 alpha:0.95],
+        [UIColor colorWithRed:0.98 green:0.75 blue:0.14 alpha:0.95],
+        [UIColor colorWithRed:0.30 green:0.87 blue:0.50 alpha:0.95]
+    ];
+    for (int i = 0; i < MAX_GRIND_POINTS; i++) {
+        UIView *m = [[UIView alloc] initWithFrame:CGRectMake(g_mod_cfg.grind_pts[i].x - 19, g_mod_cfg.grind_pts[i].y - 19, 38, 38)];
+        m.tag = i;
+        m.backgroundColor = [colors[i] colorWithAlphaComponent:0.25];
+        m.layer.cornerRadius = 19;
+        m.layer.borderWidth = 2.0;
+        m.layer.borderColor = colors[i].CGColor;
+        UILabel *lbl = [[UILabel alloc] initWithFrame:m.bounds];
+        lbl.text = [NSString stringWithFormat:@"P%d", i + 1];
+        lbl.textColor = [UIColor whiteColor];
+        lbl.textAlignment = NSTextAlignmentCenter;
+        lbl.font = [UIFont boldSystemFontOfSize:13];
+        [m addSubview:lbl];
+        UIPanGestureRecognizer *mp = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleMarkerPan:)];
+        [m addGestureRecognizer:mp];
+        m.hidden = !(g_mod_cfg.autotap_show_marker && g_mod_cfg.grind_pts[i].enabled);
+        [self.view addSubview:m];
+        [self.targetMarkers addObject:m];
+    }
 
     [self buildPanel];
     self.panelView.hidden = YES;
@@ -84,7 +100,7 @@
 
 - (void)buildPanel {
     CGSize scr = UIScreen.mainScreen.bounds.size;
-    CGFloat w = 320, h = 400;
+    CGFloat w = 320, h = 410;
     self.panelView = [[UIView alloc] initWithFrame:CGRectMake((scr.width - w) * 0.5, (scr.height - h) * 0.5, w, h)];
     self.panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.09 blue:0.16 alpha:0.95];
     self.panelView.layer.cornerRadius = 14;
@@ -156,7 +172,6 @@
     [self.gameplayTab addSubview:spdSlider];
 
     [self addToggleRow:self.gameplayTab y:98 title:@"Unlock 120 FPS" on:g_mod_cfg.fps_unlock_enabled sel:@selector(onFpsToggle:)];
-
     [self addToggleRow:self.gameplayTab y:138 title:@"Wide View (Camera FOV)" on:g_mod_cfg.fov_enabled sel:@selector(onFovToggle:)];
 
     self.fovLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 170, w, 18)];
@@ -180,33 +195,57 @@
     [self.panelView addSubview:self.autoplayTab];
     CGFloat w = frame.size.width;
 
-    [self addToggleRow:self.autoplayTab y:8 title:@"Auto-Tapper Active" on:g_mod_cfg.autotap_enabled sel:@selector(onAutoTapToggle:)];
-    [self addToggleRow:self.autoplayTab y:48 title:@"Show Drag Target (🎯)" on:g_mod_cfg.autotap_show_marker sel:@selector(onMarkerToggle:)];
+    [self addToggleRow:self.autoplayTab y:4  title:@"Auto-Grind Loop (P1-P4)" on:g_mod_cfg.autotap_enabled sel:@selector(onAutoTapToggle:)];
+    [self addToggleRow:self.autoplayTab y:42 title:@"Force Auto-Battle (Stage)" on:g_mod_cfg.lua_autobattle_enabled sel:@selector(onLuaAutoToggle:)];
+    [self addToggleRow:self.autoplayTab y:80 title:@"Show Drag Targets (P1-P4)" on:g_mod_cfg.autotap_show_marker sel:@selector(onMarkerToggle:)];
 
-    self.tapIntervalLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 90, w, 20)];
-    self.tapIntervalLabel.text = [NSString stringWithFormat:@"Tap Interval: %.2fs", g_mod_cfg.autotap_interval];
+    self.tapIntervalLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 118, w, 18)];
+    self.tapIntervalLabel.text = [NSString stringWithFormat:@"Step Delay: %.2fs", g_mod_cfg.autotap_interval];
     self.tapIntervalLabel.textColor = [UIColor colorWithRed:0.22 green:0.74 blue:0.97 alpha:1.0];
     self.tapIntervalLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
     [self.autoplayTab addSubview:self.tapIntervalLabel];
 
-    UISlider *tapSlider = [[UISlider alloc] initWithFrame:CGRectMake(0, 114, w, 28)];
-    tapSlider.minimumValue = 0.10f;
-    tapSlider.maximumValue = 3.00f;
+    UISlider *tapSlider = [[UISlider alloc] initWithFrame:CGRectMake(0, 138, w, 28)];
+    tapSlider.minimumValue = 0.20f;
+    tapSlider.maximumValue = 5.00f;
     tapSlider.value = g_mod_cfg.autotap_interval;
     [tapSlider addTarget:self action:@selector(onTapSlider:) forControlEvents:UIControlEventValueChanged];
     [self.autoplayTab addSubview:tapSlider];
 
-    UILabel *tip = [[UILabel alloc] initWithFrame:CGRectMake(0, 156, w, 54)];
-    tip.text = @"Tip: Turn on Show Drag Target, drag 🎯 onto any Skill / Attack / Next button, then turn on Auto-Tapper.";
+    // P1..P4 enable buttons
+    UILabel *ptsLbl = [[UILabel alloc] initWithFrame:CGRectMake(0, 174, w, 18)];
+    ptsLbl.text = @"Active Grind Points:";
+    ptsLbl.textColor = [UIColor lightGrayColor];
+    ptsLbl.font = [UIFont systemFontOfSize:11.5];
+    [self.autoplayTab addSubview:ptsLbl];
+
+    CGFloat bw = (w - 18) / 4.0;
+    for (int i = 0; i < MAX_GRIND_POINTS; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.frame = CGRectMake(i * (bw + 6), 196, bw, 32);
+        b.tag = i;
+        b.layer.cornerRadius = 6;
+        [b setTitle:[NSString stringWithFormat:@"P%d", i + 1] forState:UIControlStateNormal];
+        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont boldSystemFontOfSize:12];
+        b.backgroundColor = g_mod_cfg.grind_pts[i].enabled
+            ? [UIColor colorWithRed:0.14 green:0.52 blue:0.86 alpha:1.0]
+            : [UIColor colorWithWhite:0.20 alpha:1.0];
+        [b addTarget:self action:@selector(onTogglePoint:) forControlEvents:UIControlEventTouchUpInside];
+        [self.autoplayTab addSubview:b];
+    }
+
+    UILabel *tip = [[UILabel alloc] initWithFrame:CGRectMake(0, 236, w, 36)];
+    tip.text = @"Drag P1..P4 onto Battle / Skill / Claim / Next buttons, then turn on Auto-Grind Loop.";
     tip.textColor = [UIColor lightGrayColor];
-    tip.font = [UIFont systemFontOfSize:11.5];
-    tip.numberOfLines = 3;
+    tip.font = [UIFont systemFontOfSize:11];
+    tip.numberOfLines = 2;
     [self.autoplayTab addSubview:tip];
 
-    self.tapCountLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 224, w, 24)];
+    self.tapCountLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 278, w, 22)];
     self.tapCountLabel.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.65 alpha:1.0];
     self.tapCountLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
-    self.tapCountLabel.text = @"Auto-Taps Sent: 0";
+    self.tapCountLabel.text = @"Grind Actions: 0";
     [self.autoplayTab addSubview:self.tapCountLabel];
 }
 
@@ -214,10 +253,10 @@
     self.antibanTab = [[UIView alloc] initWithFrame:frame];
     [self.panelView addSubview:self.antibanTab];
 
-    [self addToggleRow:self.antibanTab y:8  title:@"JB / Tweak Path Spoof" on:g_mod_cfg.antiban_fs_spoof sel:@selector(onToggleFs:)];
+    [self addToggleRow:self.antibanTab y:8 title:@"CrashSight Neutralizer" on:g_mod_cfg.antiban_fs_spoof sel:@selector(onToggleFs:)];
 
     UILabel *status = [[UILabel alloc] initWithFrame:CGRectMake(0, 52, frame.size.width, 60)];
-    status.text = @"Safe ObjC-swizzle mode active (CrashSight isJailBreak/isDebugger + NSFileManager path spoof) for App Store + TrollFools stability.";
+    status.text = @"Safe ObjC-swizzle mode active (CrashSight isJailBreak/isDebugger) for App Store + TrollFools stability.";
     status.textColor = [UIColor lightGrayColor];
     status.font = [UIFont systemFontOfSize:11.5];
     status.numberOfLines = 3;
@@ -255,13 +294,26 @@
 - (void)onAwakeToggle:(UISwitch *)sw { g_mod_cfg.keep_awake_enabled = sw.isOn; }
 
 - (void)onAutoTapToggle:(UISwitch *)sw { g_mod_cfg.autotap_enabled = sw.isOn; }
+- (void)onLuaAutoToggle:(UISwitch *)sw { g_mod_cfg.lua_autobattle_enabled = sw.isOn; }
 - (void)onMarkerToggle:(UISwitch *)sw {
     g_mod_cfg.autotap_show_marker = sw.isOn;
-    self.targetMarker.hidden = !sw.isOn;
+    for (int i = 0; i < MAX_GRIND_POINTS; i++) {
+        self.targetMarkers[i].hidden = !(sw.isOn && g_mod_cfg.grind_pts[i].enabled);
+    }
 }
 - (void)onTapSlider:(UISlider *)sl {
     g_mod_cfg.autotap_interval = sl.value;
-    self.tapIntervalLabel.text = [NSString stringWithFormat:@"Tap Interval: %.2fs", sl.value];
+    self.tapIntervalLabel.text = [NSString stringWithFormat:@"Step Delay: %.2fs", sl.value];
+}
+
+- (void)onTogglePoint:(UIButton *)btn {
+    int idx = (int)btn.tag;
+    if (idx < 0 || idx >= MAX_GRIND_POINTS) return;
+    g_mod_cfg.grind_pts[idx].enabled = !g_mod_cfg.grind_pts[idx].enabled;
+    btn.backgroundColor = g_mod_cfg.grind_pts[idx].enabled
+        ? [UIColor colorWithRed:0.14 green:0.52 blue:0.86 alpha:1.0]
+        : [UIColor colorWithWhite:0.20 alpha:1.0];
+    self.targetMarkers[idx].hidden = !(g_mod_cfg.autotap_show_marker && g_mod_cfg.grind_pts[idx].enabled);
 }
 
 - (void)onToggleFs:(UISwitch *)sw { g_mod_cfg.antiban_fs_spoof = sw.isOn; }
@@ -269,15 +321,26 @@
 - (void)onTick {
     game_mods_tick();
 
-    if (g_mod_cfg.autotap_enabled) {
-        NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
-        if (now - self.lastTapTime >= g_mod_cfg.autotap_interval) {
-            self.lastTapTime = now;
-            game_mods_send_tap(g_mod_cfg.autotap_x, g_mod_cfg.autotap_y);
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+
+    if (g_mod_cfg.lua_autobattle_enabled && (now - self.lastLuaAutoTime >= 1.50)) {
+        self.lastLuaAutoTime = now;
+        game_mods_try_lua_autobattle();
+    }
+
+    if (g_mod_cfg.autotap_enabled && (now - self.lastTapTime >= g_mod_cfg.autotap_interval)) {
+        self.lastTapTime = now;
+        for (int tries = 0; tries < MAX_GRIND_POINTS; tries++) {
+            int idx = (g_mod_cfg.grind_step + tries) % MAX_GRIND_POINTS;
+            if (g_mod_cfg.grind_pts[idx].enabled) {
+                game_mods_send_tap(g_mod_cfg.grind_pts[idx].x, g_mod_cfg.grind_pts[idx].y);
+                g_mod_cfg.grind_step = (idx + 1) % MAX_GRIND_POINTS;
+                break;
+            }
         }
     }
 
-    self.tapCountLabel.text = [NSString stringWithFormat:@"Auto-Taps Sent: %u", g_mod_cfg.autotap_count];
+    self.tapCountLabel.text = [NSString stringWithFormat:@"Grind Actions: %u", g_mod_cfg.autotap_count];
     self.blockedCountLabel.text = [NSString stringWithFormat:@"Blocked / Spoofed Scans: %u", g_mod_cfg.blocked_scans_count];
 }
 
@@ -288,11 +351,15 @@
 }
 
 - (void)handleMarkerPan:(UIPanGestureRecognizer *)pan {
+    UIView *v = pan.view;
+    int idx = (int)v.tag;
     CGPoint delta = [pan translationInView:self.view];
-    CGPoint c = CGPointMake(self.targetMarker.center.x + delta.x, self.targetMarker.center.y + delta.y);
-    self.targetMarker.center = c;
-    g_mod_cfg.autotap_x = (float)c.x;
-    g_mod_cfg.autotap_y = (float)c.y;
+    CGPoint c = CGPointMake(v.center.x + delta.x, v.center.y + delta.y);
+    v.center = c;
+    if (idx >= 0 && idx < MAX_GRIND_POINTS) {
+        g_mod_cfg.grind_pts[idx].x = (float)c.x;
+        g_mod_cfg.grind_pts[idx].y = (float)c.y;
+    }
     [pan setTranslation:CGPointZero inView:self.view];
 }
 

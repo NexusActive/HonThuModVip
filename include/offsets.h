@@ -36,6 +36,14 @@
 #define RVA_REUSE_COMPARE_HASH2   0x0090CE6CULL
 #define RVA_AB_VERIFY_CRC         0x007F0500ULL
 
+#define MAX_GRIND_POINTS 4
+
+typedef struct {
+    bool  enabled;
+    float x;
+    float y;
+} GrindPoint;
+
 typedef struct {
     // Gameplay
     bool  speed_enabled;
@@ -46,13 +54,14 @@ typedef struct {
     float fov_value;
     bool  keep_awake_enabled;
 
-    // Auto-Play
+    // Auto-Play / Auto-Grind
     bool  autotap_enabled;
     bool  autotap_show_marker;
     float autotap_interval;
-    float autotap_x;
-    float autotap_y;
+    GrindPoint grind_pts[MAX_GRIND_POINTS];
+    int   grind_step;
     uint32_t autotap_count;
+    bool  lua_autobattle_enabled;
 
     // Anti-Ban
     bool  antiban_dyld_cloak;
