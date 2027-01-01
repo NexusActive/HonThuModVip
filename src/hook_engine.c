@@ -19,8 +19,13 @@ typedef struct {
 static RebindEntry g_rebinds[MAX_REBINDS];
 static int g_rebind_count = 0;
 
+#ifndef MH_DYLIB_IN_CACHE
+#define MH_DYLIB_IN_CACHE 0x80000000u
+#endif
+
 static void rebind_symbols_for_image(const struct mach_header *header, intptr_t slide) {
     if (!header || header->magic != MH_MAGIC_64) return;
+    if (header->flags & MH_DYLIB_IN_CACHE) return;
     const struct mach_header_64 *mh = (const struct mach_header_64 *)header;
 
     const struct symtab_command *symtab_cmd = NULL;
@@ -70,6 +75,7 @@ static void rebind_symbols_for_image(const struct mach_header *header, intptr_t 
                 void **ptrs = (void **)((uintptr_t)slide + sects[s].addr);
 
                 for (uint32_t j = 0; j < count; j++) {
+                    if (indirect_offset + j >= dysymtab_cmd->nindirectsyms) break;
                     uint32_t symidx = indirect_symtab[indirect_offset + j];
                     if (symidx == INDIRECT_SYMBOL_ABS || symidx == INDIRECT_SYMBOL_LOCAL ||
                         symidx == (INDIRECT_SYMBOL_LOCAL | INDIRECT_SYMBOL_ABS)) {
@@ -109,6 +115,9 @@ bool hook_rebind_symbol(const char *symbol_name, void *replacement, void **out_o
 
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
+        const char *img_name = _dyld_get_image_name(i);
+        if (!img_name || strstr(img_name, ".app/") == NULL) continue;
+        if (strstr(img_name, "GameracMod") != NULL) continue;
         rebind_symbols_for_image(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i));
     }
     return true;
