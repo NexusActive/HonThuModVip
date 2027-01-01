@@ -1,6 +1,7 @@
 // gamerac_mod/src/game_mods.mm — Unity TimeScale, FPS, Camera FOV, Keep-Awake, and Auto-Tapper
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#include <os/log.h>
 #include "game_mods.h"
 #include "offsets.h"
 #include <dlfcn.h>
@@ -144,6 +145,21 @@ void game_mods_try_lua_autobattle(void) {
     void *engine = get_inst();
     if (!engine) return;
 
+    static bool s_logged = false;
+    static const char *kDiagLua =
+        "pcall(function() "
+        "  if not __gm_diag then __gm_diag = true "
+        "    local hits = {} "
+        "    for k, v in pairs(package.loaded) do "
+        "      if type(k) == 'string' and (string.find(k, 'Stage') or string.find(k, 'ViewController') or string.find(k, 'Mvc') or string.find(k, 'Battle')) then "
+        "        hits[#hits+1] = k "
+        "        if #hits >= 25 then break end "
+        "      end "
+        "    end "
+        "    print('[GameracModLua] loaded=' .. table.concat(hits, ',')) "
+        "  end "
+        "end)";
+
     // Full stage Auto-Play loop via _G + package.loaded lookup
     static const char *kAutoLua =
         "pcall(function() "
@@ -177,6 +193,12 @@ void game_mods_try_lua_autobattle(void) {
         "  end "
         "  if sm and sm.EnterNext then pcall(sm.EnterNext, sm) end "
         "end)";
-    exec_str(engine, kAutoLua);
+    if (!s_logged) {
+        s_logged = true;
+        int dret = exec_str(engine, kDiagLua);
+        os_log(OS_LOG_DEFAULT, "[GameracMod] LuaEngine=%p diag_ret=%d", engine, dret);
+    }
+    int ret = exec_str(engine, kAutoLua);
+    (void)ret;
     g_mod_cfg.autotap_count++;
 }
