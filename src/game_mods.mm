@@ -144,28 +144,38 @@ void game_mods_try_lua_autobattle(void) {
     void *engine = get_inst();
     if (!engine) return;
 
-    // Full stage Auto-Play loop: Prepare -> Auto-Deploy -> Start -> Auto-Battle -> Victory -> Next Stage
+    // Full stage Auto-Play loop via _G + package.loaded lookup
     static const char *kAutoLua =
         "pcall(function() "
-        "  if not ViewController then return end "
-        "  local prep = ViewController.GetView and ViewController:GetView('StageBattlePrepareView') "
+        "  local function findMod(pat) "
+        "    if _G[pat] then return _G[pat] end "
+        "    for k, v in pairs(package.loaded) do "
+        "      if type(k) == 'string' and type(v) == 'table' and string.find(k, pat, 1, true) then return v end "
+        "    end "
+        "    return nil "
+        "  end "
+        "  local vc = findMod('ViewController') "
+        "  local mvc = findMod('Mvc') "
+        "  local sm = findMod('StageModel') or (mvc and mvc.GetProxy and mvc:GetProxy('StageModel')) "
+        "  local prep = (vc and vc.GetView and vc:GetView('StageBattlePrepareView')) or findMod('StageBattlePrepareView') "
         "  if prep and prep.OnStartReq then "
-        "    if BattleAutoLineupHelper and BattleAutoLineupHelper.Deploy then pcall(BattleAutoLineupHelper.Deploy) end "
-        "    prep:OnStartReq() "
+        "    local helper = findMod('BattleAutoLineupHelper') "
+        "    if helper and helper.Deploy then pcall(helper.Deploy) end "
+        "    pcall(prep.OnStartReq, prep) "
         "    return "
         "  end "
-        "  local bv = ViewController.GetStageView and ViewController:GetStageView() "
+        "  local bv = (vc and vc.GetStageView and vc:GetStageView()) or findMod('StageBattleView') "
         "  if bv then "
-        "    if bv.OnClickAuto and not bv._auto then bv:OnClickAuto() end "
+        "    if bv.OnClickAuto and not bv._auto then pcall(bv.OnClickAuto, bv) end "
         "    if bv.BossSkip then pcall(bv.BossSkip, bv) end "
         "  end "
-        "  local vic = ViewController.GetView and ViewController:GetView('StageBattleVictoryView') "
+        "  local vic = (vc and vc.GetView and vc:GetView('StageBattleVictoryView')) or findMod('StageBattleVictoryView') "
         "  if vic then "
-        "    if vic.Continue then vic:Continue() "
-        "    elseif vic.ContinueStart then vic:ContinueStart() end "
+        "    if vic.Continue then pcall(vic.Continue, vic) "
+        "    elseif vic.ContinueStart then pcall(vic.ContinueStart, vic) end "
         "    return "
         "  end "
-        "  if StageModel and StageModel.EnterNext then pcall(StageModel.EnterNext, StageModel) end "
+        "  if sm and sm.EnterNext then pcall(sm.EnterNext, sm) end "
         "end)";
     exec_str(engine, kAutoLua);
     g_mod_cfg.autotap_count++;
