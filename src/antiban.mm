@@ -27,6 +27,18 @@ static int (*orig_sysctlbyname)(const char *, void *, size_t *, void *, size_t) 
 static IMP orig_fileExistsAtPath = NULL;
 static IMP orig_cs_isJailBreak = NULL;
 static IMP orig_cs_isDebugger = NULL;
+static void (*orig_exit)(int) = NULL;
+static void (*orig__exit)(int) = NULL;
+
+static void hooked_exit(int code) {
+    NSLog(@"[GameracMod] intercepted exit(%d) stack=%@", code, [NSThread callStackSymbols]);
+    if (orig_exit) orig_exit(code);
+}
+
+static void hooked__exit(int code) {
+    NSLog(@"[GameracMod] intercepted _exit(%d) stack=%@", code, [NSThread callStackSymbols]);
+    if (orig__exit) orig__exit(code);
+}
 
 static bool is_suspicious_image(const char *name) {
     if (!name) return false;
@@ -230,6 +242,8 @@ void antiban_install_early(void) {
 
     hook_rebind_symbol("sysctl", (void *)hooked_sysctl, (void **)&orig_sysctl);
     hook_rebind_symbol("sysctlbyname", (void *)hooked_sysctlbyname, (void **)&orig_sysctlbyname);
+    hook_rebind_symbol("exit", (void *)hooked_exit, (void **)&orig_exit);
+    hook_rebind_symbol("_exit", (void *)hooked__exit, (void **)&orig__exit);
 
     hook_objc_method("NSFileManager", "fileExistsAtPath:", false, (IMP)hooked_fileExistsAtPath, &orig_fileExistsAtPath);
     hook_objc_method("CSDevice", "isJailBreak", true, (IMP)hooked_cs_isJailBreak, &orig_cs_isJailBreak);
