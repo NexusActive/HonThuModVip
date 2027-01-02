@@ -179,7 +179,7 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
         "  if bv then "
         "    if bv.OnClickAuto and not bv._auto then pcall(bv.OnClickAuto, bv) end "
         "    if bv.BossSkip then pcall(bv.BossSkip, bv) end "
-        "    if %s and bv.AddSpeed then pcall(bv.AddSpeed, bv) end "
+        "    if __gm_spd and bv.AddSpeed then pcall(bv.AddSpeed, bv) end "
         "    return "
         "  end "
         "  if vic then "
@@ -190,7 +190,8 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
         "  if sm and sm.EnterNext then pcall(sm.EnterNext, sm) end "
         "end)";
     char lua_buf[2048];
-    snprintf(lua_buf, sizeof(lua_buf), kAutoLua, g_mod_cfg.battle_speed_skip_enabled ? "true" : "false");
+    snprintf(lua_buf, sizeof(lua_buf), "local __gm_spd=%s\n%s",
+             g_mod_cfg.battle_speed_skip_enabled ? "true" : "false", kAutoLua);
     int ret = exec_str(engine, lua_buf);
     g_mod_cfg.autotap_count++;
     if (status_buf && status_len > 0) {
