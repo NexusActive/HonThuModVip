@@ -16,8 +16,10 @@ void game_mods_tick(void);
 // Dispatch a synthetic tap at screen point (x, y) in the game window.
 void game_mods_send_tap(float x, float y);
 
-// Safely trigger in-game Lua Auto-Battle (pcall-wrapped, no-op outside battle).
+// Safely trigger in-game Lua Auto-Battle, Pinball Auto-Play, and Bubble Collection.
 void game_mods_try_lua_autobattle(char *status_buf, int status_len);
+void game_mods_try_pinball_autoplay(void);
+void game_mods_try_collect_bubbles(void);
 
 #ifdef __cplusplus
 }

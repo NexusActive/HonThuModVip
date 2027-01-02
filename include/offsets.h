@@ -62,6 +62,9 @@ typedef struct {
     int   grind_step;
     uint32_t autotap_count;
     bool  lua_autobattle_enabled;
+    bool  pinball_autoplay_enabled;
+    bool  auto_collect_bubbles_enabled;
+    bool  battle_speed_skip_enabled;
 
     // Anti-Ban
     bool  antiban_dyld_cloak;

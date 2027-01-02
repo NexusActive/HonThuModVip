@@ -179,6 +179,7 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
         "  if bv then "
         "    if bv.OnClickAuto and not bv._auto then pcall(bv.OnClickAuto, bv) end "
         "    if bv.BossSkip then pcall(bv.BossSkip, bv) end "
+        "    if %s and bv.AddSpeed then pcall(bv.AddSpeed, bv) end "
         "    return "
         "  end "
         "  if vic then "
@@ -188,7 +189,9 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
         "  end "
         "  if sm and sm.EnterNext then pcall(sm.EnterNext, sm) end "
         "end)";
-    int ret = exec_str(engine, kAutoLua);
+    char lua_buf[2048];
+    snprintf(lua_buf, sizeof(lua_buf), kAutoLua, g_mod_cfg.battle_speed_skip_enabled ? "true" : "false");
+    int ret = exec_str(engine, lua_buf);
     g_mod_cfg.autotap_count++;
     if (status_buf && status_len > 0) {
         NSString *p = [NSTemporaryDirectory() stringByAppendingPathComponent:@"gm_stat.txt"];
@@ -199,4 +202,67 @@ void game_mods_try_lua_autobattle(char *status_buf, int status_len) {
             snprintf(status_buf, status_len, "Eng=%p ret=%d", engine, ret);
         }
     }
+}
+
+void game_mods_try_pinball_autoplay(void) {
+    if (!g_unity_base) return;
+    typedef void *(*luaengine_get_instance_t)(void);
+    typedef int (*luaengine_exec_string_t)(void *engine, const char *codes);
+
+    luaengine_get_instance_t get_inst = (luaengine_get_instance_t)(g_unity_base + RVA_LUAENGINE_INSTANCE);
+    luaengine_exec_string_t exec_str = (luaengine_exec_string_t)(g_unity_base + RVA_LUAENGINE_EXECSTRING);
+    void *engine = get_inst();
+    if (!engine) return;
+
+    static const char *kPinballLua =
+        "pcall(function() "
+        "  local function findMod(pat) "
+        "    if _G.ed and _G.ed[pat] then return _G.ed[pat] end "
+        "    if _G[pat] then return _G[pat] end "
+        "    for k, v in pairs(package.loaded) do "
+        "      if type(k) == 'string' and type(v) == 'table' and string.find(k, pat, 1, true) then return v end "
+        "    end "
+        "    return nil "
+        "  end "
+        "  local gm = findMod('PinballGameModule') "
+        "  if gm then "
+        "    local inst = gm.Instance or gm "
+        "    if inst.SetAutoPlay then pcall(inst.SetAutoPlay, inst, true) end "
+        "    if inst._forceLaunch and (not inst.CanLaunch or inst:CanLaunch()) then "
+        "      pcall(inst._forceLaunch, inst) "
+        "    end "
+        "  end "
+        "end)";
+    exec_str(engine, kPinballLua);
+    g_mod_cfg.autotap_count++;
+}
+
+void game_mods_try_collect_bubbles(void) {
+    if (!g_unity_base) return;
+    typedef void *(*luaengine_get_instance_t)(void);
+    typedef int (*luaengine_exec_string_t)(void *engine, const char *codes);
+
+    luaengine_get_instance_t get_inst = (luaengine_get_instance_t)(g_unity_base + RVA_LUAENGINE_INSTANCE);
+    luaengine_exec_string_t exec_str = (luaengine_exec_string_t)(g_unity_base + RVA_LUAENGINE_EXECSTRING);
+    void *engine = get_inst();
+    if (!engine) return;
+
+    static const char *kBubbleLua =
+        "pcall(function() "
+        "  local function findMod(pat) "
+        "    if _G.ed and _G.ed[pat] then return _G.ed[pat] end "
+        "    if _G[pat] then return _G[pat] end "
+        "    for k, v in pairs(package.loaded) do "
+        "      if type(k) == 'string' and type(v) == 'table' and string.find(k, pat, 1, true) then return v end "
+        "    end "
+        "    return nil "
+        "  end "
+        "  local tree = findMod('PinballTreeBubble') "
+        "  if tree and tree.Instance and tree.Instance.OnCollect then pcall(tree.Instance.OnCollect, tree.Instance) end "
+        "  local tbl = findMod('PinballTableBubble') "
+        "  if tbl and tbl.Instance and tbl.Instance.OnClick then pcall(tbl.Instance.OnClick, tbl.Instance) end "
+        "  local feed = findMod('AutoFeedBubble') "
+        "  if feed and feed.Instance and feed.Instance.OnClick then pcall(feed.Instance.OnClick, feed.Instance) end "
+        "end)";
+    exec_str(engine, kBubbleLua);
 }

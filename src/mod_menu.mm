@@ -31,6 +31,8 @@
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, assign) NSTimeInterval lastTapTime;
 @property (nonatomic, assign) NSTimeInterval lastLuaAutoTime;
+@property (nonatomic, assign) NSTimeInterval lastPinballTime;
+@property (nonatomic, assign) NSTimeInterval lastBubbleTime;
 @property (nonatomic, copy) NSString *lastLuaStatus;
 @end
 
@@ -196,22 +198,24 @@
     [self.panelView addSubview:self.autoplayTab];
     CGFloat w = frame.size.width;
 
-    [self addToggleRow:self.autoplayTab y:8 title:@"Auto-Play All Stages" on:g_mod_cfg.lua_autobattle_enabled sel:@selector(onLuaAutoToggle:)];
+    [self addToggleRow:self.autoplayTab y:8   title:@"Auto-Play All Stages"      on:g_mod_cfg.lua_autobattle_enabled     sel:@selector(onLuaAutoToggle:)];
+    [self addToggleRow:self.autoplayTab y:48  title:@"Battle Speed + Boss Skip"  on:g_mod_cfg.battle_speed_skip_enabled  sel:@selector(onBattleSpeedToggle:)];
+    [self addToggleRow:self.autoplayTab y:88  title:@"Pinball Auto-Play"         on:g_mod_cfg.pinball_autoplay_enabled   sel:@selector(onPinballAutoToggle:)];
+    [self addToggleRow:self.autoplayTab y:128 title:@"Auto-Collect City Bubbles" on:g_mod_cfg.auto_collect_bubbles_enabled sel:@selector(onBubbleToggle:)];
 
-    UILabel *desc = [[UILabel alloc] initWithFrame:CGRectMake(0, 48, w, 96)];
-    desc.text = @"Automatically handles the full stage loop:\n"
-                "• Auto-deploys best lineup & starts battle\n"
-                "• Enables Auto-Battle & skips boss intro\n"
-                "• Claims victory rewards & enters next stage";
+    UILabel *desc = [[UILabel alloc] initWithFrame:CGRectMake(0, 170, w, 68)];
+    desc.text = @"• Stage loop: Auto-deploy, Auto-Battle, Victory & Next\n"
+                "• Pinball: Auto-launch & auto-play active board\n"
+                "• City: Auto-collects Tree / Table / Feed bubbles";
     desc.textColor = [UIColor lightGrayColor];
-    desc.font = [UIFont systemFontOfSize:12];
-    desc.numberOfLines = 5;
+    desc.font = [UIFont systemFontOfSize:11.5];
+    desc.numberOfLines = 4;
     [self.autoplayTab addSubview:desc];
 
-    self.tapCountLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 158, w, 24)];
+    self.tapCountLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 248, w, 24)];
     self.tapCountLabel.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.65 alpha:1.0];
     self.tapCountLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
-    self.tapCountLabel.text = @"Auto-Play Cycles: 0";
+    self.tapCountLabel.text = @"Cycles: 0 | Idle";
     [self.autoplayTab addSubview:self.tapCountLabel];
 }
 
@@ -261,6 +265,9 @@
 
 - (void)onAutoTapToggle:(UISwitch *)sw { g_mod_cfg.autotap_enabled = sw.isOn; }
 - (void)onLuaAutoToggle:(UISwitch *)sw { g_mod_cfg.lua_autobattle_enabled = sw.isOn; }
+- (void)onBattleSpeedToggle:(UISwitch *)sw { g_mod_cfg.battle_speed_skip_enabled = sw.isOn; }
+- (void)onPinballAutoToggle:(UISwitch *)sw { g_mod_cfg.pinball_autoplay_enabled = sw.isOn; }
+- (void)onBubbleToggle:(UISwitch *)sw { g_mod_cfg.auto_collect_bubbles_enabled = sw.isOn; }
 - (void)onMarkerToggle:(UISwitch *)sw {
     g_mod_cfg.autotap_show_marker = sw.isOn;
     for (int i = 0; i < MAX_GRIND_POINTS; i++) {
@@ -294,6 +301,16 @@
         char sbuf[96] = {0};
         game_mods_try_lua_autobattle(sbuf, sizeof(sbuf));
         self.lastLuaStatus = [NSString stringWithUTF8String:sbuf];
+    }
+
+    if (g_mod_cfg.pinball_autoplay_enabled && (now - self.lastPinballTime >= 1.20)) {
+        self.lastPinballTime = now;
+        game_mods_try_pinball_autoplay();
+    }
+
+    if (g_mod_cfg.auto_collect_bubbles_enabled && (now - self.lastBubbleTime >= 3.00)) {
+        self.lastBubbleTime = now;
+        game_mods_try_collect_bubbles();
     }
 
     if (g_mod_cfg.autotap_enabled && (now - self.lastTapTime >= g_mod_cfg.autotap_interval)) {
